@@ -64,7 +64,7 @@ src/
 These are in `src/components/cog/`.
 
 - **`Player`**: an audio player with an analog gauge whose needle moves with the music. Props: `tracks: { title, src, note? }[]`, `label?`.
-- **`DitherImage`**: renders an image or a looping video (`.mp4`/`.webm`/`.mov`) with a dither effect. To use a GIF, convert it to `.mp4` first with `swift scripts/gif-to-mp4.swift public/photos/clip.gif`. The script only uses tools built into macOS, so ffmpeg isn't needed. Props: `src`, `alt`, `mode?: 'bayer' | 'floyd'`, `dot?`, `dark?`, `light?`, `contrast?`, `reveal?`.
+- **`DitherImage`**: renders an image or a looping video (`.mp4`/`.webm`/`.mov`) with a dither effect. To use a GIF, convert it to `.mp4` first with `node scripts/gif-to-mp4.mjs public/photos/clip.gif` (any OS, needs ffmpeg), or on a Mac without ffmpeg, `swift scripts/gif-to-mp4.swift public/photos/clip.gif`. Props: `src`, `alt`, `mode?: 'bayer' | 'floyd'`, `dot?`, `dark?`, `light?`, `contrast?`, `reveal?`.
 - **`SpotifyEmbed`**: takes a normal Spotify share link and embeds it. Props: `url`, `frame?: 'plate' | 'dither' | 'bone' | 'panel'`, `compact?`, `title?`.
 - **`Frame`**: a decorative border. Props: `variant?: 'dither' | 'plate' | 'bone' | 'panel' | 'image'`, `size?`, `rivets?`, `image?`, `slice?`.
 - **`Divider`**: a horizontal rule. Props: `variant?: 'dither' | 'fade' | 'blood' | 'pipe' | 'rivets'`, `color?`.

@@ -8,8 +8,8 @@
  *
  * src       image or video in public/ (same site only). Videos (.mp4 / .webm / .mov) play
  *           muted and on loop, dithered frame by frame. To use a GIF, convert it to .mp4 first
- *           (built-in macOS tools, no ffmpeg needed):
- *           swift scripts/gif-to-mp4.swift public/photos/clip.gif
+ *           (any OS, needs ffmpeg; scripts/gif-to-mp4.swift does the same on a Mac without it):
+ *           node scripts/gif-to-mp4.mjs public/photos/clip.gif
  * alt       description for screen readers (required)
  * mode      "bayer" (ordered, patterned, very 90s) | "floyd" (Floyd–Steinberg, grainy, photographic)
  *           For video, bayer is steadier and cheaper; floyd shimmers from frame to frame.
