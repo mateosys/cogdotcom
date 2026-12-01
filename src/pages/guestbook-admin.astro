@@ -1,0 +1,184 @@
+---
+// Private moderation page. It holds no data itself: the API checks the password on every request.
+import BaseHead from "../components/BaseHead.astro";
+import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
+import "../styles/global.css";
+import "../styles/cog.css";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <BaseHead title={`Guestbook admin | ${SITE_TITLE}`} description={SITE_DESCRIPTION} />
+    <meta name="robots" content="noindex" />
+  </head>
+  <body class="void-background">
+    <main class="mx-auto px-4 py-8 max-w-2xl">
+      <h1 class="mb-4 font-bold text-2xl">Guestbook admin</h1>
+      <form id="login">
+        <label>Password <input name="token" type="password" required autocomplete="current-password" /></label>
+        <button type="submit">Open</button>
+      </form>
+      <p id="status" role="status"></p>
+      <ol id="entries"></ol>
+      <button id="more" type="button" hidden>Older entries</button>
+    </main>
+
+    <template id="entry">
+      <li>
+        <p><strong></strong> <span class="where"></span> <time></time> <em></em></p>
+        <p class="message"></p>
+        <button type="button" class="approve">Approve</button>
+        <button type="button" class="delete">Delete</button>
+      </li>
+    </template>
+
+    <script>
+      interface Entry {
+        id: number;
+        name: string;
+        location: string;
+        message: string;
+        approved: number;
+        createdAt: number;
+      }
+
+      const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+      const login = $<HTMLFormElement>("login");
+      const status = $("status");
+      const listEl = $("entries");
+      const more = $<HTMLButtonElement>("more");
+      const template = $<HTMLTemplateElement>("entry");
+      let token = sessionStorage.getItem("guestbook-admin") ?? ""; // forgotten when the tab closes
+      let next: number | null = null;
+
+      async function api(path = "", method = "GET") {
+        const res = await fetch(`/api/guestbook/admin${path}`, {
+          method,
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.status === 401) {
+          sessionStorage.removeItem("guestbook-admin");
+          login.hidden = false;
+        }
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        return data;
+      }
+
+      function render(entry: Entry) {
+        const item = (template.content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLLIElement;
+        const label = item.querySelector("em")!;
+        const approve = item.querySelector<HTMLButtonElement>(".approve")!;
+        const remove = item.querySelector<HTMLButtonElement>(".delete")!;
+        item.querySelector("strong")!.textContent = entry.name;
+        item.querySelector(".where")!.textContent = entry.location;
+        item.querySelector("time")!.textContent = new Date(entry.createdAt).toLocaleString();
+        item.querySelector(".message")!.textContent = entry.message;
+        label.textContent = entry.approved ? "" : "pending";
+        approve.hidden = Boolean(entry.approved);
+
+        approve.addEventListener("click", async () => {
+          approve.disabled = true;
+          try {
+            await api(`/${entry.id}/approve`, "POST");
+            approve.hidden = true;
+            label.textContent = "approved";
+          } catch (err) {
+            status.textContent = (err as Error).message;
+          }
+          approve.disabled = false;
+        });
+
+        // the first click arms the button, the second deletes
+        remove.addEventListener("click", async () => {
+          if (!remove.dataset.armed) {
+            remove.dataset.armed = "yes";
+            remove.textContent = "Really delete?";
+            return;
+          }
+          remove.disabled = true;
+          try {
+            await api(`/${entry.id}`, "DELETE");
+            item.remove();
+          } catch (err) {
+            status.textContent = (err as Error).message;
+            remove.disabled = false;
+          }
+        });
+        remove.addEventListener("blur", () => {
+          delete remove.dataset.armed;
+          remove.textContent = "Delete";
+        });
+        return item;
+      }
+
+      async function load(reset = false) {
+        try {
+          const data: { entries: Entry[]; next: number | null } = await api(
+            !reset && next ? `?before=${next}` : "",
+          );
+          sessionStorage.setItem("guestbook-admin", token);
+          login.hidden = true;
+          if (reset) listEl.replaceChildren();
+          listEl.append(...data.entries.map(render));
+          next = data.next;
+          more.hidden = next === null;
+          status.textContent = listEl.children.length ? "" : "No entries yet.";
+        } catch (err) {
+          status.textContent = (err as Error).message;
+        }
+      }
+
+      login.addEventListener("submit", (event) => {
+        event.preventDefault();
+        token = String(new FormData(login).get("token"));
+        load(true);
+      });
+      more.addEventListener("click", () => load());
+      if (token) load(true);
+    </script>
+
+    <style>
+      main {
+        color: var(--cog-parchment);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      input,
+      button {
+        padding: 0.25rem 0.75rem;
+        border: 1px solid var(--cog-gold-dim);
+        background: var(--cog-soot);
+        color: var(--cog-parchment);
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--cog-blood);
+      }
+      li {
+        padding: 1rem 0;
+        border-bottom: 1px solid var(--cog-bronze-lo);
+        overflow-wrap: anywhere;
+      }
+      .where,
+      time {
+        color: var(--cog-silver);
+        font-size: 0.875rem;
+      }
+      em {
+        color: var(--cog-phosphor);
+      }
+      .message {
+        margin: 0.25rem 0 0.5rem;
+        white-space: pre-line;
+      }
+      #more {
+        margin-top: 1rem;
+      }
+    </style>
+  </body>
+</html>

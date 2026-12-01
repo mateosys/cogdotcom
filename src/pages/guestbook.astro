@@ -1,0 +1,250 @@
+---
+import BaseHead from "../components/BaseHead.astro";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import Divider from "../components/cog/Divider.astro";
+import Frame from "../components/cog/Frame.astro";
+import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
+import "../styles/global.css";
+import "../styles/cog.css";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <BaseHead title={`Guestbook | ${SITE_TITLE}`} description={SITE_DESCRIPTION} />
+  </head>
+  <body class="void-background">
+    <Header />
+    <main>
+      <h1 class="mb-4 font-bold text-2xl text-center">Guestbook</h1>
+      <div class="mx-auto px-4 max-w-xl">
+        <Frame variant="dither" size={12}>
+          <form id="gb-form" class="gb-form">
+            <label>
+              Name
+              <input name="name" required maxlength="40" autocomplete="nickname" />
+            </label>
+            <label>
+              Where are you from? <span class="gb-optional">(optional)</span>
+              <input name="location" maxlength="60" autocomplete="off" />
+            </label>
+            <label>
+              Message
+              <textarea name="message" required maxlength="1000" rows="4"></textarea>
+            </label>
+            {/* Honeypot for bots. Hidden from people and screen readers. */}
+            <div class="gb-trap" aria-hidden="true">
+              <label>Website <input name="website" tabindex="-1" autocomplete="off" /></label>
+            </div>
+            <button type="submit">Sign</button>
+            <p id="gb-status" role="status"></p>
+          </form>
+        </Frame>
+
+        <noscript><p class="mt-4 text-center">The guestbook needs JavaScript.</p></noscript>
+
+        <Divider variant="blood" />
+
+        <section aria-label="Guestbook entries">
+          <p id="gb-empty" class="text-center">Loading…</p>
+          <ol id="gb-entries"></ol>
+          <button id="gb-more" type="button" hidden>Older entries</button>
+        </section>
+      </div>
+    </main>
+    <Footer />
+
+    <template id="gb-entry">
+      <li class="gb-entry">
+        <p class="gb-meta"><strong></strong><span class="gb-location"></span><time></time></p>
+        <p class="gb-message"></p>
+      </li>
+    </template>
+
+    <script>
+      interface Entry {
+        id: number;
+        name: string;
+        location: string;
+        message: string;
+        createdAt: number;
+      }
+
+      const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+      const form = $<HTMLFormElement>("gb-form");
+      const status = $("gb-status");
+      const empty = $("gb-empty");
+      const listEl = $("gb-entries");
+      const more = $<HTMLButtonElement>("gb-more");
+      const template = $<HTMLTemplateElement>("gb-entry");
+      const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+      let next: number | null = null;
+
+      // textContent (never innerHTML) so nothing a visitor types can run as code
+      function render(entry: Entry) {
+        const item = template.content.cloneNode(true) as DocumentFragment;
+        item.querySelector("strong")!.textContent = entry.name;
+        item.querySelector(".gb-location")!.textContent = entry.location;
+        const time = item.querySelector("time")!;
+        time.dateTime = new Date(entry.createdAt).toISOString();
+        time.textContent = dateFormat.format(entry.createdAt);
+        item.querySelector(".gb-message")!.textContent = entry.message;
+        return item;
+      }
+
+      async function load(reset = false) {
+        more.disabled = true;
+        try {
+          const query = !reset && next ? `?before=${next}` : "";
+          const res = await fetch(`/api/guestbook${query}`);
+          if (!res.ok) throw new Error(String(res.status));
+          const data: { entries: Entry[]; next: number | null } = await res.json();
+          if (reset) listEl.replaceChildren();
+          listEl.append(...data.entries.map(render));
+          next = data.next;
+          more.hidden = next === null;
+          more.textContent = "Older entries";
+          empty.hidden = listEl.children.length > 0;
+          empty.textContent = "No one has signed yet. Be the first.";
+        } catch {
+          if (listEl.children.length) {
+            more.textContent = "Couldn't load. Try again";
+          } else {
+            empty.hidden = false;
+            empty.textContent = "Couldn't load the guestbook. Try again later.";
+          }
+        } finally {
+          more.disabled = false;
+        }
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const button = form.querySelector("button")!;
+        button.disabled = true;
+        status.textContent = "Sending…";
+        try {
+          const res = await fetch("/api/guestbook", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(Object.fromEntries(new FormData(form))),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            status.textContent = data.error;
+            return;
+          }
+          form.reset();
+          status.textContent = data.pending
+            ? "Thank you. Your entry will appear once we approve it."
+            : "Thank you for signing.";
+          if (!data.pending) await load(true);
+        } catch {
+          status.textContent = "Couldn't send that. Try again later.";
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      more.addEventListener("click", () => load());
+      load(true);
+    </script>
+
+    <style>
+      .gb-form {
+        display: grid;
+        gap: 1rem;
+        padding: 1.25rem;
+      }
+      .gb-form label {
+        display: grid;
+        gap: 0.25rem;
+        color: var(--cog-parchment);
+      }
+      .gb-optional {
+        color: var(--cog-silver);
+      }
+      .gb-form label:has(.gb-optional) {
+        grid-template-columns: auto 1fr;
+      }
+      .gb-form label:has(.gb-optional) input {
+        grid-column: 1 / -1;
+      }
+      input,
+      textarea {
+        width: 100%;
+        padding: 0.4rem 0.6rem;
+        border: 1px solid var(--cog-gold-dim);
+        background: var(--cog-void);
+        color: var(--cog-parchment);
+      }
+      textarea {
+        resize: vertical;
+      }
+      button {
+        justify-self: center;
+        padding: 0.3rem 1.5rem;
+        border: 1px solid var(--cog-blood);
+        background: var(--cog-void);
+        color: var(--cog-parchment);
+        cursor: pointer;
+      }
+      button:hover:not(:disabled) {
+        background: var(--cog-blood);
+      }
+      button:disabled {
+        opacity: 0.5;
+      }
+      input:focus-visible,
+      textarea:focus-visible,
+      button:focus-visible {
+        outline: 2px solid var(--cog-phosphor);
+        outline-offset: 1px;
+      }
+      .gb-trap {
+        position: absolute;
+        left: -9999px;
+      }
+      #gb-status {
+        text-align: center;
+      }
+      #gb-status:empty {
+        display: none;
+      }
+      .gb-entry {
+        padding: 1rem 0;
+        border-bottom: 1px solid var(--cog-bronze-lo);
+        overflow-wrap: anywhere;
+      }
+      .gb-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        column-gap: 0.75rem;
+      }
+      .gb-meta strong {
+        color: var(--cog-gold);
+      }
+      .gb-location,
+      time {
+        color: var(--cog-silver);
+        font-size: 0.875rem;
+      }
+      time {
+        margin-left: auto;
+      }
+      .gb-message {
+        margin-top: 0.25rem;
+        white-space: pre-line;
+      }
+      #gb-more {
+        display: block;
+        margin: 1.5rem auto 0;
+      }
+      #gb-more[hidden] {
+        display: none;
+      }
+    </style>
+  </body>
+</html>

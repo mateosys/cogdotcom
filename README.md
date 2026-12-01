@@ -1,6 +1,6 @@
 # Coven of Guilt — covenofguilt.com
 
-The official website for **Coven of Guilt**. Built with [Astro](https://astro.build) and Tailwind CSS, and deployed as static assets on Cloudflare Workers.
+The official website for **Coven of Guilt**. Built with [Astro](https://astro.build) and Tailwind CSS, and deployed as static assets on Cloudflare Workers, with a small Worker and D1 database for the guestbook.
 
 ## Pages
 
@@ -11,6 +11,7 @@ The official website for **Coven of Guilt**. Built with [Astro](https://astro.bu
 | `/music`   | `src/pages/music.astro`    | Links to Bandcamp, Spotify and Apple Music   |
 | `/photos`  | `src/pages/photos.astro`   | Photo gallery                                |
 | `/riders`  | `src/pages/riders.astro`   | Tech riders (PDFs in `public/rider/`)        |
+| `/guestbook` | `src/pages/guestbook.astro` | Guestbook (`/guestbook-admin` is for moderating) |
 | `/systems` | `src/pages/systems.astro`  | Showcase of the `cog` components             |
 | `/blog`    | `src/pages/blog/`          | Posts from `src/content/blog/`               |
 
@@ -31,15 +32,43 @@ npx astro dev stop           # stop it
 | Command           | Action                                          |
 | ----------------- | ----------------------------------------------- |
 | `npm run dev`     | Start the dev server (foreground)               |
+| `npm run dev:api` | Run the guestbook API locally                    |
 | `npm run build`   | Build the site to `./dist/`                     |
 | `npm run preview` | Preview the production build locally            |
 | `npm run deploy`  | Deploy `./dist/` to Cloudflare with Wrangler    |
 
 Run `npm run build` before `npm run deploy`. The Wrangler config is in `wrangler.json`.
 
+## Guestbook
+
+The API is in `worker/index.ts` and entries are stored in a Cloudflare D1 database.
+
+**Running it locally:** put `ADMIN_TOKEN=anything` in a `.dev.vars` file, then:
+
+```sh
+npm run build                                                    # the API needs ./dist to exist
+npx wrangler d1 migrations apply cogdotcom-guestbook --local     # first time only
+npm run dev:api                                                  # leave running next to astro dev
+```
+
+**First deploy:**
+
+```sh
+npx wrangler login
+npx wrangler d1 create cogdotcom-guestbook     # add the database_id it prints to "DB" in wrangler.json
+npx wrangler d1 migrations apply cogdotcom-guestbook --remote
+npm run build
+npm run deploy
+npx wrangler secret put ADMIN_TOKEN            # the /guestbook-admin password: make it long and random
+```
+
+**Moderating:** open `/guestbook-admin` and enter the password. New entries stay hidden until approved. To publish them immediately, set `REQUIRE_APPROVAL` to `"false"` in `wrangler.json` and deploy.
+
 ## Project structure
 
 ```
+migrations/     database tables for the guestbook
+worker/         guestbook API
 public/
   audio/        audio files used by the Player
   photos/       images served as-is

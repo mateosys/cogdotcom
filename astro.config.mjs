@@ -10,10 +10,12 @@ export default defineConfig({
   // swap in your real address later
   site: 'https://www.covenofguilt.com',
 
-  integrations: [mdx(), sitemap()],
+  integrations: [mdx(), sitemap({ filter: (page) => !page.includes('/guestbook-admin') })],
 
   vite: {
     plugins: [tailwindcss()],
+    // in development, the guestbook API runs separately: npm run dev:api
+    server: { proxy: { '/api': 'http://127.0.0.1:8787' } },
   },
 // Custom Fonts
 fonts: [

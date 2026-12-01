@@ -1,8 +1,39 @@
 {
-  "name": "cogdotcom",
-  "compatibility_date": "2026-10-22",
-  "assets": {
-    "directory": "./dist",
-    "not_found_handling": "404-page"
-  }
+	"name": "cogdotcom",
+	"main": "./worker/index.ts",
+	"compatibility_date": "2026-10-22",
+	"assets": {
+		"directory": "./dist",
+		"binding": "ASSETS",
+		"not_found_handling": "404-page",
+		"run_worker_first": [
+			"/api/*"
+		]
+	},
+	"vars": {
+		"REQUIRE_APPROVAL": "true"
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "cogdotcom-guestbook",
+			"migrations_dir": "./migrations"
+		},
+		{
+			"binding": "cogdotcom_guestbook",
+			"database_name": "cogdotcom-guestbook",
+			"database_id": "f0fda923-0bda-4530-bdaa-2bf7082c7464",
+			"remote": true
+		}
+	],
+	"ratelimits": [
+		{
+			"name": "SIGN_LIMIT",
+			"namespace_id": "1001",
+			"simple": {
+				"limit": 3,
+				"period": 60
+			}
+		}
+	]
 }

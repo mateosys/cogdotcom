@@ -7,6 +7,7 @@
   },
   "scripts": {
     "dev": "astro dev",
+    "dev:api": "wrangler dev --port 8787",
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
